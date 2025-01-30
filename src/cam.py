@@ -1,6 +1,8 @@
 from ultralytics import YOLO
 import mediapipe as mp
 import cv2
+import rospy
+from std_msgs.msg import Float32MultiArray  # ROS message type for coordinates
 
 # Initialize YOLOv8 model
 model = YOLO('yolov8n.pt')
@@ -16,6 +18,11 @@ cap = cv2.VideoCapture(0)
 # Simple calibration for distance estimation (these values depend on your camera and setup)
 calibration_constant = 1000  # Tuned manually: adjust based on your camera
 reference_box_height = 100  # Height of bounding box in pixels at 1 meter
+
+# Initialize ROS Node
+rospy.init_node('cam_publisher', anonymous=True)  # ROS Node named "cam_publisher"
+pub = rospy.Publisher('/finger_coordinates', Float32MultiArray, queue_size=10)  # Create publisher
+rate = rospy.Rate(10)  # 10 Hz, data will be published at this frequency
 
 while cap.isOpened():
     ret, frame = cap.read()
@@ -59,9 +66,17 @@ while cap.isOpened():
                     
                     # Draw a circle at the index finger tip
                     cv2.circle(cropped_hand, (index_tip_x, index_tip_y), 10, (0, 0, 255), -1)
+
+                    # Create a Float32MultiArray message with the coordinates and distance
+                    coords_msg = Float32MultiArray()
+                    coords_msg.data = [index_tip_x, index_tip_y, distance]
+
+                     # Publish the coordinates
+                    rospy.loginfo(f"Publishing Finger Coords: {coords_msg.data}")
+                    pub.publish(coords_msg)  # Publish the coordinates
                     
                     # Example: Print the position and distance
-                    print(f"Index Finger Tip: ({index_tip_x}, {index_tip_y}), Distance: {distance:.2f} cm")
+                    # print(f"Index Finger Tip: ({index_tip_x}, {index_tip_y}), Distance: {distance:.2f} cm")
 
             # Show cropped hand with Mediapipe annotations
             cv2.imshow('Cropped Hand', cropped_hand)
