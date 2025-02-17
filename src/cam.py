@@ -1,90 +1,91 @@
-from ultralytics import YOLO
-import mediapipe as mp
 import cv2
+import mediapipe as mp
 import rospy
-from std_msgs.msg import Float32MultiArray  # ROS message type for coordinates
+import time
+from std_msgs.msg import String  # Use String message type instead of Float32MultiArray
 
-# Initialize YOLOv8 model
-model = YOLO('yolov8n.pt')
-
-# Initialize Mediapipe for hand tracking
+# Initialize Mediapipe Hand Tracking
 mp_hands = mp.solutions.hands
-hands = mp_hands.Hands(static_image_mode=False, max_num_hands=2, min_detection_confidence=0.5)
+hands = mp_hands.Hands(static_image_mode=True, max_num_hands=1, min_detection_confidence=0.7)
 mp_drawing = mp.solutions.drawing_utils
 
-# Initialize the camera
+# Initialize Camera
 cap = cv2.VideoCapture(0)
 
-# Simple calibration for distance estimation (these values depend on your camera and setup)
-calibration_constant = 1000  # Tuned manually: adjust based on your camera
-reference_box_height = 100  # Height of bounding box in pixels at 1 meter
-
 # Initialize ROS Node
-rospy.init_node('cam_publisher', anonymous=True)  # ROS Node named "cam_publisher"
-pub = rospy.Publisher('/finger_coordinates', Float32MultiArray, queue_size=10)  # Create publisher
-rate = rospy.Rate(10)  # 10 Hz, data will be published at this frequency
+rospy.init_node('hand_publisher', anonymous=True)
+pub = rospy.Publisher('/hand_direction', String, queue_size=10)  # Use String instead of Float32MultiArray
+rate = rospy.Rate(10)  # 10 Hz (ROS Rate)
+
+def calculateDirection(pointA, pointB):
+    direction = []  # Initialize an empty list
+    
+    # Determine vertical direction (up/down)
+    if pointA.y < pointB.y:
+        direction.append('up')
+    elif pointA.y > pointB.y:
+        direction.append('down')
+    else:
+        direction.append('neutral')  # If there's no vertical movement
+
+    # Determine horizontal direction (left/right)
+    if pointA.x < pointB.x:
+        direction.append('right')
+    elif pointA.x > pointB.x:
+        direction.append('left')
+    else:
+        direction.append('neutral')  # If there's no horizontal movement
+
+    return direction  # Returns an array like ['up', 'left']
+
 
 while cap.isOpened():
     ret, frame = cap.read()
     if not ret:
         break
 
-    # YOLO detection
-    results = model(frame, conf=0.5)
-    for result in results[0].boxes:
-        box = result.xyxy[0].cpu().numpy().astype(int)
-        class_id = int(result.cls.cpu().numpy())
-        confidence = float(result.conf.cpu().numpy())
+    # Convert frame to RGB (MediaPipe requirement)
+    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    
+    # Process frame with MediaPipe
+    results = hands.process(rgb_frame)
 
-        # Check if YOLO detects a "person" (or add fine-tuned "hand" class)
-        if class_id == 0:  # COCO class 0 = person
-            x1, y1, x2, y2 = box
-            cropped_hand = frame[y1:y2, x1:x2]
-            box_height = y2 - y1  # Height of the bounding box in pixels
+    if results.multi_hand_landmarks:
+        for hand_landmarks in results.multi_hand_landmarks:
+            mp_drawing.draw_landmarks(frame, hand_landmarks, mp_hands.HAND_CONNECTIONS)
 
-            # Estimate distance (distance inversely proportional to box height)
-            if box_height > 0:  # Prevent division by zero
-                distance = calibration_constant / box_height
-            else:
-                distance = 0
+            # Extract index finger tip and wrist coordinates
+            index_finger_tip = hand_landmarks.landmark[mp_hands.HandLandmark.INDEX_FINGER_TIP]
+            wrist = hand_landmarks.landmark[mp_hands.HandLandmark.WRIST]
 
-            # Mediapipe hand tracking on the cropped region
-            cropped_rgb = cv2.cvtColor(cropped_hand, cv2.COLOR_BGR2RGB)
-            results_hands = hands.process(cropped_rgb)
+            # Determine Hand Direction
+            hand_direction = calculateDirection(index_finger_tip, wrist)
 
-            if results_hands.multi_hand_landmarks:
-                for hand_landmarks in results_hands.multi_hand_landmarks:
-                    mp_drawing.draw_landmarks(cropped_hand, hand_landmarks, mp_hands.HAND_CONNECTIONS)
-                
-                    # Extract index finger tip coordinates
-                    index_finger_tip = hand_landmarks.landmark[mp_hands.HandLandmark.INDEX_FINGER_TIP]
-                    
-                    # Convert normalized coordinates to pixel coordinates
-                    h, w, _ = cropped_hand.shape  # Get dimensions of the cropped hand
-                    index_tip_x = int(index_finger_tip.x * w)
-                    index_tip_y = int(index_finger_tip.y * h)
-                    
-                    # Draw a circle at the index finger tip
-                    cv2.circle(cropped_hand, (index_tip_x, index_tip_y), 10, (0, 0, 255), -1)
+            # Convert normalized coordinates to pixel coordinates
+            h, w, _ = frame.shape
+            index_x_finger_tip = int(index_finger_tip.x * w)
+            index_y_finger_tip = int(index_finger_tip.y * h)
+            index_x_wrist = int(wrist.x * w)
+            index_y_wrist = int(wrist.y * h)
 
-                    # Create a Float32MultiArray message with the coordinates and distance
-                    coords_msg = Float32MultiArray()
-                    coords_msg.data = [index_tip_x, index_tip_y, distance]
+            # Draw a circle on the index finger tip and wrist 
+            cv2.circle(frame, (index_x_finger_tip, index_y_finger_tip), 10, (0, 0, 255), -1)
+            cv2.circle(frame, (index_x_wrist, index_y_wrist), 10, (255, 0, 0), -1)
+            
+            # Publish Hand Direction to ROS (String message)
+            direction_msg = String()
+            direction_msg.data = hand_direction  # String message
+            rospy.loginfo(f"Publishing Hand Direction: {direction_msg.data}")
+            pub.publish(direction_msg)
 
-                     # Publish the coordinates
-                    rospy.loginfo(f"Publishing Finger Coords: {coords_msg.data}")
-                    pub.publish(coords_msg)  # Publish the coordinates
-                    
-                    # Example: Print the position and distance
-                    # print(f"Index Finger Tip: ({index_tip_x}, {index_tip_y}), Distance: {distance:.2f} cm")
+    # Show the hand tracking output
+    cv2.imshow('Hand Tracking', frame)
 
-            # Show cropped hand with Mediapipe annotations
-            cv2.imshow('Cropped Hand', cropped_hand)
+    time.sleep(0.5) 
 
-    # Show the main frame with YOLO detections
-    cv2.imshow('YOLOv8 and Gesture Recognition', frame)
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
 
+# Cleanup
 cap.release()
 cv2.destroyAllWindows()
