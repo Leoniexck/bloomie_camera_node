@@ -2,11 +2,11 @@ import cv2
 import mediapipe as mp
 import rospy
 import time
-from std_msgs.msg import String  # Use String message type instead of Float32MultiArray
+from std_msgs.msg import String
 
 # Initialize Mediapipe Hand Tracking
 mp_hands = mp.solutions.hands
-hands = mp_hands.Hands(static_image_mode=True, max_num_hands=1, min_detection_confidence=0.7)
+hands = mp_hands.Hands(static_image_mode=False, max_num_hands=1, min_detection_confidence=0.7)
 mp_drawing = mp.solutions.drawing_utils
 
 # Initialize Camera
@@ -18,25 +18,25 @@ pub = rospy.Publisher('/hand_direction', String, queue_size=10)  # Use String in
 rate = rospy.Rate(10)  # 10 Hz (ROS Rate)
 
 def calculateDirection(pointA, pointB):
-    direction = []  # Initialize an empty list
+    """ Determine a single movement direction: 'up', 'down', 'left', 'right', or 'none' """
     
-    # Determine vertical direction (up/down)
-    if pointA.y < pointB.y:
-        direction.append('up')
-    elif pointA.y > pointB.y:
-        direction.append('down')
-    else:
-        direction.append('neutral')  # If there's no vertical movement
+    directionX = abs(pointA.x - pointB.x)
+    directionY = abs(pointA.y - pointB.y)
 
-    # Determine horizontal direction (left/right)
-    if pointA.x < pointB.x:
-        direction.append('right')
-    elif pointA.x > pointB.x:
-        direction.append('left')
-    else:
-        direction.append('neutral')  # If there's no horizontal movement
+    # Prioritize the dominant movement direction
+    if directionX > directionY:  # More movement in X direction (left/right)
+        if pointA.x < pointB.x:
+            return 'right'
+        else:
+            return 'left'
+    elif directionY > directionX:  # More movement in Y direction (up/down)
+        if pointA.y < pointB.y:
+            return 'up'
+        else:
+            return 'down'
+    
+    return 'none'  
 
-    return direction  # Returns an array like ['up', 'left']
 
 
 while cap.isOpened():
@@ -72,9 +72,8 @@ while cap.isOpened():
             cv2.circle(frame, (index_x_finger_tip, index_y_finger_tip), 10, (0, 0, 255), -1)
             cv2.circle(frame, (index_x_wrist, index_y_wrist), 10, (255, 0, 0), -1)
             
-            # Publish Hand Direction to ROS (String message)
             direction_msg = String()
-            direction_msg.data = hand_direction  # String message
+            direction_msg.data = hand_direction
             rospy.loginfo(f"Publishing Hand Direction: {direction_msg.data}")
             pub.publish(direction_msg)
 
