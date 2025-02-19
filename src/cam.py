@@ -4,87 +4,97 @@ import rospy
 import time
 from std_msgs.msg import String
 
-# Initialize Mediapipe Hand Tracking
 mp_hands = mp.solutions.hands
 hands = mp_hands.Hands(static_image_mode=False, max_num_hands=1, min_detection_confidence=0.7)
 mp_drawing = mp.solutions.drawing_utils
 
-# Initialize Camera
-cap = cv2.VideoCapture(0)
+cam = cv2.VideoCapture(0)
 
-# Initialize ROS Node
 rospy.init_node('hand_publisher', anonymous=True)
-pub = rospy.Publisher('/hand_direction', String, queue_size=10)  # Use String instead of Float32MultiArray
-rate = rospy.Rate(10)  # 10 Hz (ROS Rate)
+pub = rospy.Publisher('/hand_direction', String, queue_size=10)
+rate = rospy.Rate(10)
 
-def calculateDirection(pointA, pointB):
-    """ Determine a single movement direction: 'up', 'down', 'left', 'right', or 'none' """
-    
-    directionX = abs(pointA.x - pointB.x)
-    directionY = abs(pointA.y - pointB.y)
+last_known_inside = None
+tolerance_radius = 50
 
-    # Prioritize the dominant movement direction
-    if directionX > directionY:  # More movement in X direction (left/right)
-        if pointA.x < pointB.x:
-            return 'right'
-        else:
-            return 'left'
-    elif directionY > directionX:  # More movement in Y direction (up/down)
-        if pointA.y < pointB.y:
-            return 'up'
-        else:
-            return 'down'
-    
-    return 'none'  
+def is_inside_tolerance(midpoint, hand_pos, tolerance=tolerance_radius):
+    #Checks if the hand is inside the tolerance box
+    x_mid, y_mid = midpoint
+    x_hand, y_hand = hand_pos
 
+    return (x_mid - tolerance < x_hand < x_mid + tolerance) and \
+           (y_mid - tolerance < y_hand < y_mid + tolerance)
 
+def calculateDisplacement(last_pos, current_pos):
+    #calculates dircetion vector [Δx, Δy] from last known position inside tolerance area
+    if last_pos is None:
+        return [0, 0] 
 
-while cap.isOpened():
-    ret, frame = cap.read()
+    x_last, y_last = last_pos
+    x_curr, y_curr = current_pos
+
+    return [x_curr - x_last, y_curr - y_last]
+
+while cam.isOpened():
+    ret, frame = cam.read()
     if not ret:
         break
-
-    # Convert frame to RGB (MediaPipe requirement)
-    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     
-    # Process frame with MediaPipe
+    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+    h, w, _ = frame.shape
+    cam_midpoint = (w // 2, h // 2)
+
+    #draw midpoint and tolerance area around it (r=50)
+    cv2.circle(frame, cam_midpoint, 5, (255, 255, 255), -1)
+
+    cv2.rectangle(frame, 
+                  (cam_midpoint[0] - tolerance_radius, cam_midpoint[1] - tolerance_radius), 
+                  (cam_midpoint[0] + tolerance_radius, cam_midpoint[1] + tolerance_radius), 
+                  (255, 255, 255), 1)
+
+    
     results = hands.process(rgb_frame)
 
     if results.multi_hand_landmarks:
         for hand_landmarks in results.multi_hand_landmarks:
             mp_drawing.draw_landmarks(frame, hand_landmarks, mp_hands.HAND_CONNECTIONS)
 
-            # Extract index finger tip and wrist coordinates
-            index_finger_tip = hand_landmarks.landmark[mp_hands.HandLandmark.INDEX_FINGER_TIP]
-            wrist = hand_landmarks.landmark[mp_hands.HandLandmark.WRIST]
-
-            # Determine Hand Direction
-            hand_direction = calculateDirection(index_finger_tip, wrist)
+            # Get middle finger MCP joint position
+            middle_finger = hand_landmarks.landmark[mp_hands.HandLandmark.MIDDLE_FINGER_MCP]
 
             # Convert normalized coordinates to pixel coordinates
-            h, w, _ = frame.shape
-            index_x_finger_tip = int(index_finger_tip.x * w)
-            index_y_finger_tip = int(index_finger_tip.y * h)
-            index_x_wrist = int(wrist.x * w)
-            index_y_wrist = int(wrist.y * h)
+            middle_finger_x = int(middle_finger.x * w)
+            middle_finger_y = int(middle_finger.y * h)
+            hand_position = (middle_finger_x, middle_finger_y)
 
-            # Draw a circle on the index finger tip and wrist 
-            cv2.circle(frame, (index_x_finger_tip, index_y_finger_tip), 10, (0, 0, 255), -1)
-            cv2.circle(frame, (index_x_wrist, index_y_wrist), 10, (255, 0, 0), -1)
-            
+            # Draw a circle on the middle finger joint (hand position)
+            cv2.circle(frame, hand_position, 10, (0, 0, 255), -1)
+
+            # Check if the hand is inside the tolerance zone
+            if is_inside_tolerance(cam_midpoint, hand_position):
+                last_known_inside = hand_position  # Update last known position
+                movement_vector = [0, 0]  # No movement
+            else:
+                # Calculate movement vector [Δx, Δy]
+                movement_vector = calculateDisplacement(last_known_inside, hand_position)
+
+            print(f"Movement Vector: {movement_vector}")
+
+            # Send the movement vector as a string to the ROS topic
             direction_msg = String()
-            direction_msg.data = hand_direction
-            rospy.loginfo(f"Publishing Hand Direction: {direction_msg.data}")
+            direction_msg.data = str(movement_vector)  # Convert list to string
+            rospy.loginfo(f"Publishing Hand Movement: {direction_msg.data}")
             pub.publish(direction_msg)
 
     # Show the hand tracking output
     cv2.imshow('Hand Tracking', frame)
 
-    time.sleep(0.5) 
+    time.sleep(0.1)  # Reduced delay for smoother tracking
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
 
 # Cleanup
-cap.release()
+cam.release()
 cv2.destroyAllWindows()
