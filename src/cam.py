@@ -5,28 +5,28 @@ import rospy
 import threading
 from std_msgs.msg import String
 
-# Initialisiere ROS
+# Initialize ROS
 rospy.init_node('hand_publisher', anonymous=True)
 handPub = rospy.Publisher('/hand_direction', String, queue_size=10)
 rate = rospy.Rate(20)  # 20 Hz
 
-# Initialisiere MediaPipe Hands
+# Initialize MediaPipe Hands
 mp_hands = mp.solutions.hands
 mp_draw = mp.solutions.drawing_utils
 hands = mp_hands.Hands(min_detection_confidence=0.5, min_tracking_confidence=0.5)
 
-# Kamera starten
+# Start the camera
 cap = cv2.VideoCapture(0)
 if not cap.isOpened():
-    rospy.logerr("Fehler: Kamera konnte nicht geöffnet werden!")
+    rospy.logerr("Error: Could not open camera!")
     exit(1)
 
-# Globale Variable für Handrichtung
+# Global variable for hand direction
 hand_direction = None
 hand_direction_lock = threading.Lock()
 
 def is_fist(landmarks):
-    """Erkennt, ob die Hand eine Faust bildet."""
+    # Detects if the hand is making a fist
     thumb_tip = landmarks[4]
     index_tip = landmarks[8]
     middle_tip = landmarks[12]
@@ -41,7 +41,7 @@ def is_fist(landmarks):
     return all(dist < 0.1 for dist in [thumb_index_dist, index_middle_dist, middle_ring_dist, ring_pinky_dist])
 
 def is_index_finger_extended(landmarks):
-    """Erkennt, ob der Zeigefinger gestreckt ist."""
+    # Detects if the index finger is extended
     FINGER_TIPS = [8, 12, 16, 20]
     FINGER_BASES = [5, 9, 13, 17]
     
@@ -65,20 +65,20 @@ def get_finger_direction(landmarks):
     dx = index_tip.x - index_base.x
     dy = index_tip.y - index_base.y
 
-    angle = math.degrees(math.atan2(dy, dx))  # Berechnet den Winkel (-180° bis 180°)
+    angle = math.degrees(math.atan2(dy, dx))  # Calculate the angle (-180° to 180°)
 
-    # Richtungen symmetrisch aufteilen
+    # Split directions symmetrically
     if -45 <= angle <= 45:
         return "right"
     elif 45 < angle <= 135:
         return "down"
     elif -135 <= angle < -45:
         return "up"
-    else:  # -180 bis -135 oder 135 bis 180
+    else:  # -180 to -135 or 135 to 180
         return "left"
 
 def process_frame():
-    """Verarbeitet die Kameraframes und erkennt Handgesten."""
+    # Processes camera frames and detects hand gestures
     global hand_direction
     while cap.isOpened():
         success, frame = cap.read()
@@ -96,7 +96,7 @@ def process_frame():
                 elif is_index_finger_extended(hand_landmarks.landmark):
                     hand_direction = get_finger_direction(hand_landmarks.landmark)
                 else:
-                    rospy.logerr("No index finger")
+                    rospy.logerr("No index finger detected")
 
                 mp_draw.draw_landmarks(frame, hand_landmarks, mp_hands.HAND_CONNECTIONS)
 
@@ -112,7 +112,7 @@ def process_frame():
             break
 
 def publish_hand_direction():
-    """Sendet die erkannte Handrichtung als ROS-Nachricht."""
+    # Sends the detected hand direction as a ROS message
     while not rospy.is_shutdown():
         if hand_direction is not None:
             with hand_direction_lock:
@@ -133,4 +133,5 @@ if __name__ == "__main__":
 
     cap.release()
     cv2.destroyAllWindows()
+
 
