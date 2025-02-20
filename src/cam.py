@@ -25,20 +25,20 @@ if not cap.isOpened():
 hand_direction = None
 hand_direction_lock = threading.Lock()
 
-def is_fist(landmarks):
-    # Detects if the hand is making a fist
-    thumb_tip = landmarks[4]
-    index_tip = landmarks[8]
-    middle_tip = landmarks[12]
-    ring_tip = landmarks[16]
-    pinky_tip = landmarks[20]
+# def is_fist(landmarks):
+#     # Detects if the hand is making a fist
+#     thumb_tip = landmarks[4]
+#     index_tip = landmarks[8]
+#     middle_tip = landmarks[12]
+#     ring_tip = landmarks[16]
+#     pinky_tip = landmarks[20]
 
-    thumb_index_dist = math.dist([thumb_tip.x, thumb_tip.y], [index_tip.x, index_tip.y])
-    index_middle_dist = math.dist([index_tip.x, index_tip.y], [middle_tip.x, middle_tip.y])
-    middle_ring_dist = math.dist([middle_tip.x, middle_tip.y], [ring_tip.x, ring_tip.y])
-    ring_pinky_dist = math.dist([ring_tip.x, ring_tip.y], [pinky_tip.x, pinky_tip.y])
+#     thumb_index_dist = math.dist([thumb_tip.x, thumb_tip.y], [index_tip.x, index_tip.y])
+#     index_middle_dist = math.dist([index_tip.x, index_tip.y], [middle_tip.x, middle_tip.y])
+#     middle_ring_dist = math.dist([middle_tip.x, middle_tip.y], [ring_tip.x, ring_tip.y])
+#     ring_pinky_dist = math.dist([ring_tip.x, ring_tip.y], [pinky_tip.x, pinky_tip.y])
 
-    return all(dist < 0.1 for dist in [thumb_index_dist, index_middle_dist, middle_ring_dist, ring_pinky_dist])
+#     return all(dist < 0.1 for dist in [thumb_index_dist, index_middle_dist, middle_ring_dist, ring_pinky_dist])
 
 def is_index_finger_extended(landmarks):
     # Detects if the index finger is extended
@@ -91,9 +91,7 @@ def process_frame():
 
         if result.multi_hand_landmarks:
             for hand_landmarks in result.multi_hand_landmarks:
-                if is_fist(hand_landmarks.landmark):
-                    hand_direction = "Fist"
-                elif is_index_finger_extended(hand_landmarks.landmark):
+                if is_index_finger_extended(hand_landmarks.landmark):
                     hand_direction = get_finger_direction(hand_landmarks.landmark)
                 else:
                     rospy.logerr("No index finger detected")
@@ -114,12 +112,11 @@ def process_frame():
 def publish_hand_direction():
     # Sends the detected hand direction as a ROS message
     while not rospy.is_shutdown():
-        if hand_direction is not None:
-            with hand_direction_lock:
-                msg = String()
-                msg.data = hand_direction
-                rospy.loginfo(f"Publishing: {msg.data}")
-                handPub.publish(msg)
+        with hand_direction_lock:
+            msg = String()
+            msg.data = hand_direction
+            rospy.loginfo(f"Publishing: {msg.data}")
+            handPub.publish(msg)
         rate.sleep()
 
 if __name__ == "__main__":
