@@ -2,7 +2,7 @@ import cv2
 import mediapipe as mp
 import rospy
 import time
-from std_msgs.msg import String
+from std_msgs.msg import Int32MultiArray  
 
 mp_hands = mp.solutions.hands
 hands = mp_hands.Hands(static_image_mode=False, max_num_hands=1, min_detection_confidence=0.7)
@@ -11,7 +11,7 @@ mp_drawing = mp.solutions.drawing_utils
 cam = cv2.VideoCapture(0)
 
 rospy.init_node('hand_publisher', anonymous=True)
-pub = rospy.Publisher('/hand_direction', String, queue_size=10)
+pub = rospy.Publisher('/hand_direction', Int32MultiArray, queue_size=10)
 rate = rospy.Rate(10)
 
 last_known_inside = None
@@ -82,8 +82,8 @@ while cam.isOpened():
             print(f"Movement Vector: {movement_vector}")
 
             # Send the movement vector as a string to the ROS topic
-            direction_msg = String()
-            direction_msg.data = str(movement_vector)  # Convert list to string
+            direction_msg = Int32MultiArray()
+            direction_msg.data = movement_vector 
             rospy.loginfo(f"Publishing Hand Movement: {direction_msg.data}")
             pub.publish(direction_msg)
 
