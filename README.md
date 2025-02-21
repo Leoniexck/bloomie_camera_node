@@ -24,11 +24,11 @@ Ensure you have the following installed:
 
 ### Installation
 1. Clone this repository:
-git clone <https://gitlab.lrz.de/pem-hri25/bloomie_light_node.git>
-cd bloomie_camera_node
+- git clone <https://gitlab.lrz.de/pem-hri25/bloomie_light_node.git>
+- cd bloomie_camera_node
 
 2. Install the required Python dependencies:
-pip install opencv-python mediapipe rospy std_msgs
+- pip install opencv-python mediapipe rospy std_msgs
 
 3. Connect a camera to your system.
 
@@ -36,20 +36,20 @@ pip install opencv-python mediapipe rospy std_msgs
 
 ### Running the Node
 1. Start a ROS master node:
-roscore
+- roscore
 
 2. Run the main script:
-rosrun bloomie_camera_node mainv2.py
+- rosrun bloomie_camera_node mainv2.py
 
 
-3. Use gestures to switch between modes or control the robotic arm. In order to select a new mode end the previous selected mode with the entered gesture.
+3. Use gestures to switch between modes or control the robotic arm. To select a new mode, exit the previously selected mode with the gesture entered.
 
 ### Modes & Gestures
 
 | Gesture Configuration            | Mode           | Description                           |
 |----------------------------------|----------------|---------------------------------------|
 | Thumb & Pinky Up                 | Mode Follow    | Tracks hand movement directions.      |
-| Index, Middle & Ring Up          | Mode Gesture     | Recognizes gestures to control joints.|
+| Thumb, Index, Middle             | Mode Gesture   | Recognizes gestures to control joints.|
 | Index, Middle, Ring & Pinky Up   | Mode Posture   | Toggles between predefined postures.  |
 | Index & Pinky Up                 | Mode Light     | Toggles light on/off or changes color.|
 
