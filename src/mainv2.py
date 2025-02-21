@@ -6,6 +6,7 @@ from std_msgs.msg import Bool
 import time
 from mode_detector import ModeDetector
 from gesture_detector import GestureDetector
+from follow_detector import FollowDetector  # ✅ Import FollowDetector
 
 # Initialize ROS
 rospy.init_node('gesture_control', anonymous=True)
@@ -23,6 +24,7 @@ if not cap.isOpened():
 # Initialize the detectors
 mode_detector = ModeDetector()
 gesture_detector = GestureDetector()
+follow_detector = FollowDetector()  # ✅ Initialize FollowDetector
 
 # State variables
 current_mode = "None"
@@ -45,16 +47,14 @@ def main():
         # Always run ModeDetector
         processed_frame, detected_mode = mode_detector.detect_mode(frame)
 
-        # Mode switching logic: Toggle mode on/off with the same gesture
+        # Mode switching logic
         if detected_mode != "None" and (time.time() - last_mode_time) >= 3:
             if detected_mode == current_mode:
-                # Deactivate current mode
                 rospy.loginfo(f"Mode '{current_mode}' deactivated.")
                 modePub.publish("None")
                 current_mode = "None"
                 mode_active = False
             elif current_mode == "None":
-                # Activate new mode
                 rospy.loginfo(f"Mode activated: {detected_mode}")
                 modePub.publish(detected_mode)
                 current_mode = detected_mode
@@ -62,26 +62,30 @@ def main():
 
             last_mode_time = time.time()
 
-        # Run GestureDetector only if a specific mode is active
+        # Run GestureDetector if "Mode Gesture" is active
         if mode_active and current_mode == "Mode Gesture":
             processed_frame, gesture = gesture_detector.detect_gesture(frame)
             gesturePub.publish(gesture)
             rospy.loginfo(f"Gesture detected: {gesture}")
 
-        # Run GestureDetector only if a specific mode is active
+        # Toggle light if "Mode Light" is active
         if mode_active and current_mode == "Mode Light":
             lightOn = not lightOn
             lightPub.publish(lightOn)
-            rospy.loginfo(f"LightToggled: {lightOn}")
+            rospy.loginfo(f"Light Toggled: {lightOn}")
             current_mode = "None"
         
-        # Run GestureDetector only if a specific mode is active
+        # Toggle posture if "Mode Posture" is active
         if mode_active and current_mode == "Mode Posture":
             posture = not posture
             posturePub.publish(posture)
-            rospy.loginfo(f"PosturedToggled: {posture}")
+            rospy.loginfo(f"Posture Toggled: {posture}")
             current_mode = "None"
-    
+
+        # ✅ Run FollowDetector if "Mode Follow" is active
+        if mode_active and current_mode == "Mode Follow":
+            processed_frame, movement_vector = follow_detector.detect_follow(frame)
+            rospy.loginfo(f"Following movement: {movement_vector}")
 
         # Display the current mode and gesture on screen
         cv2.putText(processed_frame, f"Mode: {current_mode}", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
