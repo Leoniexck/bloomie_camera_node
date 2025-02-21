@@ -2,6 +2,7 @@
 import cv2
 import rospy
 from std_msgs.msg import String
+from std_msgs.msg import Bool
 import time
 from mode_detector import ModeDetector
 from gesture_detector import GestureDetector
@@ -10,8 +11,8 @@ from gesture_detector import GestureDetector
 rospy.init_node('gesture_control', anonymous=True)
 modePub = rospy.Publisher('mode_selection', String, queue_size=10)
 gesturePub = rospy.Publisher('gesture_selection', String, queue_size=10)
-lightPub = rospy.Publisher('light_selection', String, queue_size=10)
-posturePub = rospy.Publisher('posture_selection', String, queue_size=10)
+lightPub = rospy.Publisher('light_selection', Bool, queue_size=10)
+posturePub = rospy.Publisher('posture_selection', Bool, queue_size=10)
 
 # Initialize Camera
 cap = cv2.VideoCapture(0)
