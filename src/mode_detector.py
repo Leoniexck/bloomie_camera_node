@@ -28,7 +28,7 @@ class ModeDetector:
     def detect_hand_mode(self, hand_landmarks):
         fingers = self.fingers_up(hand_landmarks)
         
-        if fingers == [1, 1, 0, 0, 0]:
+        if fingers == [1, 0, 0, 0, 1]:
             return "Mode Light"
         elif fingers == [1, 1, 1, 0, 0]:
             return "Mode Gesture"

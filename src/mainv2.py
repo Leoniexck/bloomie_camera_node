@@ -20,40 +20,54 @@ if not cap.isOpened():
 mode_detector = ModeDetector()
 gesture_detector = GestureDetector()
 
-# Time tracking for mode changes
+# State variables
+current_mode = "None"
 last_mode = "None"
-last_time = time.time()
+gesture = "None"
+last_mode_time = time.time()
 mode_active = False
 
 def main():
-    global last_mode, last_time, mode_active
-    
+    global current_mode, last_mode, last_mode_time, mode_active, gesture
+
     while not rospy.is_shutdown():
         ret, frame = cap.read()
         if not ret:
             rospy.logerr("Failed to read from camera.")
             break
-        
-        # Process both mode and gesture detection
-        processed_frame, mode = mode_detector.detect_mode(frame)
-        frame, hand_direction = gesture_detector.detect_gesture(frame)
-        
-        # Mode and gesture publishing
-        if mode != "None" and (mode != last_mode or mode_active) and (time.time() - last_time) >= 3:
-            modePub.publish(mode)
-            rospy.loginfo(f"Mode detected: {mode}")
-            last_mode = mode
-            mode_active = True
-        
-        if mode_active and hand_direction != "None":
-            gesturePub.publish(hand_direction)
-            rospy.loginfo(f"Gesture detected: {hand_direction}")
-        
-        # Display frame
-        cv2.putText(processed_frame, f"Mode: {mode}", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
-        cv2.putText(processed_frame, f"Gesture: {hand_direction}", (50, 100), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 0, 0), 2)
+
+        # Always run ModeDetector
+        processed_frame, detected_mode = mode_detector.detect_mode(frame)
+
+        # Mode switching logic: Toggle mode on/off with the same gesture
+        if detected_mode != "None" and (time.time() - last_mode_time) >= 3:
+            if detected_mode == current_mode:
+                # Deactivate current mode
+                rospy.loginfo(f"Mode '{current_mode}' deactivated.")
+                modePub.publish("None")
+                current_mode = "None"
+                mode_active = False
+            elif current_mode == "None":
+                # Activate new mode
+                rospy.loginfo(f"Mode activated: {detected_mode}")
+                modePub.publish(detected_mode)
+                current_mode = detected_mode
+                mode_active = True
+
+            last_mode_time = time.time()
+
+        # Run GestureDetector only if a specific mode is active
+        if mode_active and current_mode == "Mode Gesture":
+            processed_frame, gesture = gesture_detector.detect_gesture(frame)
+            gesturePub.publish(gesture)
+            rospy.loginfo(f"Gesture detected: {gesture}")
+
+        # Display the current mode and gesture on screen
+        cv2.putText(processed_frame, f"Mode: {current_mode}", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+        cv2.putText(processed_frame, f"Hand Direction: {gesture}", (50, 100), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
         cv2.imshow("Hand Gesture Recognition", processed_frame)
 
+        # Exit on 'q' key press
         if cv2.waitKey(1) & 0xFF == ord('q'):
             break
 
