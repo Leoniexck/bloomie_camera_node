@@ -24,7 +24,7 @@ Ensure you have the following installed:
 
 ### Installation
 1. Clone this repository:
-- git clone <https://gitlab.lrz.de/pem-hri25/bloomie_light_node.git>
+- git clone <https://gitlab.lrz.de/pem-hri25/bloomie_camera_node.git>
 - cd bloomie_camera_node
 
 2. Install the required Python dependencies:
