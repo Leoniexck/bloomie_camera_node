@@ -38,9 +38,7 @@ include_directories(
 ## Mark executable scripts (Python etc.) for installation
 ## This ensures your Python scripts are installed in the correct place
 catkin_install_python(PROGRAMS
-  src/bloomie_utils/cam.py
-  src/bloomie_utils/modi.py
-  src/main.py
+
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 cmake_minimum_required(VERSION 3.0.2)
@@ -83,9 +81,6 @@ include_directories(
 ## Mark executable scripts (Python etc.) for installation
 ## This ensures your Python scripts are installed in the correct place
 catkin_install_python(PROGRAMS
-  src/bloomie_utils/cam.py
-  src/bloomie_utils/modi.py
-  src/main.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 cmake_minimum_required(VERSION 3.0.2)
@@ -130,9 +125,6 @@ include_directories(
 ## Mark executable scripts (Python etc.) for installation
 ## This ensures your Python scripts are installed in the correct place
 catkin_install_python(PROGRAMS
-  src/bloomie_utils/cam.py
-  src/bloomie_utils/modi.py
-  src/main.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
