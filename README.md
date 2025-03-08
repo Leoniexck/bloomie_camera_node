@@ -1,20 +1,25 @@
-# Bloomie Camera Node
+# Bloomie Camera Node 🌱 📷
 
 ## Overview
 The `bloomie_camera_node` repository provides computer vision-based hand gesture detection using Mediapipe and OpenCV. The detected gestures are published as ROS topics for controlling a MyCobot 280.
 
-## Features
-- **Hand Gesture Detection**: Recognizes specific hand gestures (up, down, left, right).
-- **Hand Movement Tracking**: Detects hand movement directions for follow mode.
-- **Mode Detection**: Switches between different modes (Gesture, Follow, Light, Posture) based on specific hand configurations.
+## 🚀 Features
 
-## Files
-- `follow_detector.py`: Detects hand movement directions for follow mode.
-- `gesture_detector.py`: Recognizes specific hand gestures.
-- `mainv2.py`: Main script that integrates all detectors and manages modes (Gesture, Follow, Light, Posture).
-- `mode_detector.py`: Detects modes based on specific hand configurations.
+- Hand Gesture Recognition: Detects predefined hand gestures (up, down, left, right).
+- Hand Movement Tracking: Enables "Follow Mode" by detecting directional hand movements.
+- Mode Switching: Recognizes specific hand configurations to toggle between different modes:
+- Gesture Mode 🖐️ (Direct joint control)
+- Follow Mode ✋ (Hand movement tracking)
+- Light Mode 💡 (Toggle lights)
+- Posture Mode 🤖 (Predefined postures)
 
-## Setup
+## 📁 File Structure
+
+- follow_detector.py → Tracks hand movement for Follow Mode.
+- gesture_detector.py → Recognizes predefined hand gestures.
+- mainv2.py → Core script integrating all detectors and handling mode switching.
+- mode_detector.py → Detects hand configurations for mode selection.
+## 💻 Setup
 
 ### Prerequisites
 Ensure you have the following installed:
@@ -22,43 +27,38 @@ Ensure you have the following installed:
 - ROS (Robot Operating System)
 - Required Python libraries: `opencv-python`, `mediapipe`, `rospy`, `std_msgs`
 
-### Installation
-1. Clone this repository:
-- git clone <https://gitlab.lrz.de/pem-hri25/bloomie_camera_node.git>
-- cd bloomie_camera_node
-
-2. Install the required Python dependencies:
-- pip install opencv-python mediapipe rospy std_msgs
-
-3. Connect a camera to your system.
-
-## Usage
+## 👨🏽‍💻 Usage
 
 ### Running the Node
-1. Start a ROS master node:
+
+### 1. Connect camera to computer 
+- Plug in your camera and determine its port (e.g., /dev/ttyUSB0)
+- Update the mainv2.py script to reference the correct port
+
+### 2. Start a ROS master node:
 - roscore
 
-2. Run the main script:
+### 3. Run the main script:
 - rosrun bloomie_camera_node mainv2.py
 
+### 4. Try gestures 
+User gestures to switch between modes or control the robotic arm. To select a new mode, exit the previously selected mode with the gesture entered.
 
-3. Use gestures to switch between modes or control the robotic arm. To select a new mode, exit the previously selected mode with the gesture entered.
+### 🖐️ Modes & Gesture Configurations
 
-### Modes & Gestures
-
-| Gesture Configuration            | Mode           | Description                           |
-|----------------------------------|----------------|---------------------------------------|
-| Thumb & Pinky Up                 | Mode Follow    | Tracks hand movement directions.      |
-| Thumb, Index, Middle             | Mode Gesture   | Recognizes gestures to control joints.|
-| Index, Middle, Ring & Pinky Up   | Mode Posture   | Toggles between predefined postures.  |
-| Index & Pinky Up                 | Mode Light     | Toggles light on/off or changes color.|
+| **Gesture**                        | **Mode**        | **Function**                              |
+|------------------------------------|---------------|------------------------------------------|
+| **Thumb & Pinky Up**              | Follow Mode   | Tracks hand movement for navigation     |
+| **Thumb, Index & Middle Up**      | Gesture Mode  | Controls robotic arm joints             |
+| **Index, Middle, Ring & Pinky Up** | Posture Mode  | Toggles between predefined postures     |
+| **Index & Pinky Up**              | Light Mode    | Toggles lights on/off or changes color  |
 
 ## Example Output
 When running the node, you will see a camera feed with visual overlays indicating detected gestures and modes.
 
 ---
 
-## Troubleshooting
+## 🚨 Troubleshooting
 
 ### Camera Not Detected
 If you encounter an error stating that the camera could not be opened:
