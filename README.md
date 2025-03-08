@@ -29,8 +29,6 @@ Ensure you have the following installed:
 
 ## 👨🏽‍💻 Usage
 
-### Running the Node
-
 ### 1. Connect camera to computer 
 - Plug in your camera and determine its port (e.g., /dev/ttyUSB0)
 - Update the mainv2.py script to reference the correct port
